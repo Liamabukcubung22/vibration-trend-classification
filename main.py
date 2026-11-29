@@ -209,6 +209,14 @@ def solve(t, v):
         mc = find_cross(M)
         if i75 is not None:
             s0 = mc if mc is not None else i75
+            # For a very slow rise the persistent midcross fires late, leaving
+            # too little rise inside the post-midcross window for the C-A
+            # shape test to see; start the segment at the first persistent
+            # quarter-crossing instead (a step is still flat after it, so the
+            # test keeps separating rise from step).
+            qc = find_cross(L0 + 0.25*(L1-L0))
+            if qc is not None:
+                s0 = qc
             seg = ys[s0:]
             third = max(3, len(seg)//3)
             A = median(seg[:third]); C = median(seg[-third:])
@@ -223,8 +231,15 @@ def solve(t, v):
                 if c0 is None and kraw is not None:
                     c0 = kraw
                 onset = None
-                r_on = constrained_rise_onset(tc, raws, 10**L0)
-                l_on = constrained_rise_onset(tc, ys, L0)
+                # Fit the change-point on wider (11-reading) rolling medians:
+                # the 5-reading smoothing leaves fast wandering wiggles that
+                # carve sharp false SSE minima (e.g. an early wandering dip
+                # read as the onset of a very slow rise); the wider median
+                # suppresses them while barely moving a genuine slow rise.
+                ys11 = rolling_median(yc, 11)
+                raws11 = rolling_median(vc, 11)
+                r_on = constrained_rise_onset(tc, raws11, 10**L0)
+                l_on = constrained_rise_onset(tc, ys11, L0)
                 e = [c for c in (r_on, l_on) if c is not None]
                 if e: onset = sum(e)/len(e)
                 if onset is None and kraw is not None:
